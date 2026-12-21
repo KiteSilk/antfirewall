@@ -374,6 +374,26 @@ def main() -> int:
         "Addresses": [str(n) for n in all_v6],
     }, indent=2) + "\n")
 
+    # Subscription feed: plain CIDR lists (no comments, one prefix per
+    # line) plus an ipset-restore file, at stable paths. Anything that
+    # polls an external blocklist - ipset, pf, CrowdSec-style tooling,
+    # a cron job - can subscribe to these URLs instead of tracking
+    # Anthropic's publications itself.
+    feed_dir = out / "feed"
+    feed_dir.mkdir(parents=True, exist_ok=True)
+    (feed_dir / "anthropic-v4.txt").write_text(
+        "".join(f"{n}\n" for n in all_v4))
+    (feed_dir / "anthropic-v6.txt").write_text(
+        "".join(f"{n}\n" for n in all_v6))
+    (feed_dir / "anthropic.txt").write_text(
+        "".join(f"{n}\n" for n in all_v4) + "".join(f"{n}\n" for n in all_v6))
+    restore = ["create anthropic_block4 hash:net -exist",
+               "create anthropic_block6 hash:net family inet6 -exist",
+               "flush anthropic_block4", "flush anthropic_block6"]
+    restore += [f"add anthropic_block4 {n} -exist" for n in all_v4]
+    restore += [f"add anthropic_block6 {n} -exist" for n in all_v6]
+    (feed_dir / "ipset.restore").write_text("\n".join(restore) + "\n")
+
     # No by-purpose split: the block is by company, one list, all
     # Anthropic sources. The opt-out bundle is likewise all-or-nothing.
     robots = ["# antfirewall - robots.txt (all Anthropic crawlers disallowed)",
@@ -450,7 +470,8 @@ def main() -> int:
           f"ripe={len(ripe)} -> v4 {len(all_v4)} prefixes / "
           f"{sum(n.num_addresses for n in all_v4)} addresses, v6 {len(all_v6)} prefixes")
     print(f"wrote {out}/anthropic.nft, {out}/cloudflare/*, {out}/nginx/claude-agent.conf, "
-          f"{out}/pf/*, {out}/iptables/*, {out}/aws-waf/*, {out}/optout/*, {out}/data.json")
+          f"{out}/pf/*, {out}/iptables/*, {out}/aws-waf/*, {out}/feed/*, "
+          f"{out}/optout/*, {out}/data.json")
     return 0
 
 

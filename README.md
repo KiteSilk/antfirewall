@@ -80,6 +80,26 @@ Outputs:
 - `dist/data.json` — generation snapshot (sources, timestamps, counts)
 - `install.sh` — one-command nftables install (validate, back up, apply, roll back on failure)
 
+## Subscription feed
+
+Plain CIDR lists at stable URLs, regenerated hourly with the rest of `dist/`. Anything that polls an external blocklist can subscribe instead of tracking Anthropic's publications itself:
+
+```
+https://raw.githubusercontent.com/KiteSilk/antfirewall/main/dist/feed/anthropic-v4.txt
+https://raw.githubusercontent.com/KiteSilk/antfirewall/main/dist/feed/anthropic-v6.txt
+https://raw.githubusercontent.com/KiteSilk/antfirewall/main/dist/feed/ipset.restore
+```
+
+Example — hourly ipset refresh from cron:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/KiteSilk/antfirewall/main/dist/feed/ipset.restore | sudo ipset restore -exist
+```
+
+## AWS WAF auto-update
+
+The IP-set JSON in `dist/aws-waf/` is a snapshot. `aws-waf/updater/` is a SAM stack whose hourly Lambda rewrites the two IP sets from the feed, so a WAF deployment stays current without re-pasting: `sam build && sam deploy`. See its README.
+
 ## Cloudflare Worker edition
 
 `worker/worker.js` is a self-updating edition that runs at the edge. The Worker fetches and caches SAIL and bots.json itself (SAIL: 30 minutes) and returns 403 when the ASN, source IP, or User-Agent matches Anthropic. It is fail-open per source: a list that cannot be fetched and is not cached is skipped for that request. Logic tests: `node worker/test.mjs`.
