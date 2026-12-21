@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-21T15:57:48Z",
+  "generated_at": "2026-12-21T16:57:17Z",
   "sources": {
     "bots_json": "https://claude.com/crawling/bots.json",
     "sail": "https://claude.com/.well-known/sail",
     "sail_modified": "2026-12-21T04:28:58Z",
-    "sail_modified_age_seconds_at_fetch": 41330,
-    "sail_fetched_at": "2026-12-21T15:57:48Z",
-    "sail_stale_after": "2026-12-21T16:57:48Z",
+    "sail_modified_age_seconds_at_fetch": 44899,
+    "sail_fetched_at": "2026-12-21T16:57:17Z",
+    "sail_stale_after": "2026-12-21T17:57:17Z",
     "ip_documentation": "https://platform.claude.com/docs/en/api/ip-addresses",
     "asns": [
       4167,
