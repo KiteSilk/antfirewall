@@ -1,0 +1,7 @@
+name = "antfirewall"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# Attach to your zone's routes after deploying, e.g.:
+# routes = [{ pattern = "example.com/*", zone_name = "example.com" }]
+# Until a route is attached the Worker does nothing.

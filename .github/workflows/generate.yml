@@ -1,0 +1,42 @@
+name: regenerate-blocklist
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Regenerate (SAIL copy expires 1h after fetch)
+        run: python3 generate.py
+      - name: Validate nftables syntax on a real kernel
+        run: sudo nft --check --file dist/anthropic.nft
+      - name: Commit refreshed dist
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add dist
+          git diff --cached --quiet || git commit -m "regenerate blocklist $(date -u +%FT%TZ)"
+          git push
+  netns-test:
+    # End-to-end drop test in network namespaces. Manual dispatch only:
+    # the hourly generate job above does not need it.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Regenerate
+        run: python3 generate.py
+      - name: Worker logic tests
+        run: node worker/test.mjs
+      - name: Network-namespace drop test
+        run: sudo bash scripts/test-netns.sh dist/anthropic.nft

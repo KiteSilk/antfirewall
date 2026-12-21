@@ -1,0 +1,4 @@
+# antfirewall opt-out headers - Netlify / Cloudflare Pages _headers format
+/*
+  X-Robots-Tag: noai, noimageai
+  tdm-reservation: 1

@@ -1,0 +1,6 @@
+# antfirewall - pf rules snippet
+# 1. Copy table.txt to /etc/pf.anthropic.table
+# 2. Add these lines to /etc/pf.conf (before any pass rules that
+#    should not apply to Anthropic sources), then: pfctl -f /etc/pf.conf
+table <anthropic> persist file "/etc/pf.anthropic.table"
+block drop in quick from <anthropic> to any

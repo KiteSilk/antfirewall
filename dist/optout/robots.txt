@@ -1,0 +1,13 @@
+# antfirewall - robots.txt (all Anthropic crawlers disallowed)
+# Anthropic states ClaudeBot, Claude-SearchBot and Claude-User honour
+# robots.txt. Claude-Agent (hosted browser) is NOT robots.txt-controlled;
+# it is covered by the firewall / WAF / Worker outputs, not here.
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Claude-SearchBot
+Disallow: /
+
+User-agent: Claude-User
+Disallow: /

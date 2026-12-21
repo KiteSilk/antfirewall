@@ -1,0 +1,11 @@
+[Unit]
+Description=antfirewall blocklist update (regenerate, validate, apply, rollback on failure)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/antfirewall/updater/antfirewall_update.py --repo /opt/antfirewall
+# The updater only writes its state dir and talks to nftables.
+ProtectSystem=strict
+ReadWritePaths=/var/lib/antfirewall /opt/antfirewall/dist
