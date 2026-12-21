@@ -14,15 +14,15 @@
 // is not cached is skipped for that request. The static lists in
 // dist/ fail closed instead; the two layers can be combined.
 //
-// Optional labyrinth mode (env ANTFIREWALL_MODE = "labyrinth"): a
-// matched request is served a generated decoy page instead of 403 -
-// plausible, unrelated filler with links to further decoy pages, in
-// the style of Cloudflare's AI Labyrinth but scoped to Anthropic
-// sources only. Non-Anthropic traffic is untouched, so humans never
-// see the decoys and real pages are never modified. Set
-// ANTFIREWALL_LABYRINTH_SKIP_USER = "1" to keep user-requested
-// fetchers (Claude-User / Claude-Agent, incl. SAIL matches) on the
-// plain 403 instead of the labyrinth.
+// Labyrinth mode is the default: a matched request is served a
+// generated decoy page instead of 403 - plausible, unrelated filler
+// with links to further decoy pages, in the style of Cloudflare's AI
+// Labyrinth but scoped to Anthropic sources only. Non-Anthropic
+// traffic is untouched, so humans never see the decoys and real pages
+// are never modified. Set env ANTFIREWALL_MODE = "block" for the
+// plain 403 instead. Set ANTFIREWALL_LABYRINTH_SKIP_USER = "1" to
+// keep user-requested fetchers (Claude-User / Claude-Agent, incl.
+// SAIL matches) on the plain 403 instead of the labyrinth.
 
 const SAIL_URL = "https://claude.com/.well-known/sail";
 const BOTS_URL = "https://claude.com/crawling/bots.json";
@@ -201,7 +201,7 @@ ${links.join("\n")}
 // Returns "pass" | "block" | "labyrinth".
 export function actionFor(decision, env = {}) {
   if (!decision.block) return "pass";
-  if (env.ANTFIREWALL_MODE !== "labyrinth") return "block";
+  if (env.ANTFIREWALL_MODE === "block") return "block";
   const userRequested = decision.reason === "sail:claude-agent"
     || decision.reason === "ua:Claude-User"
     || decision.reason === "ua:Claude-Agent";

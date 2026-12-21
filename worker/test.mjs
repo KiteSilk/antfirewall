@@ -55,7 +55,8 @@ check("labyrinth does not name itself", /antfirewall|anthropic|claude/i.test(pag
 const sailHit = decide({ ip: "34.31.25.14", asn: 15169, ua: "Mozilla" }, lists);
 const botsHit = decide({ ip: "216.73.216.9", asn: 15169, ua: "Mozilla" }, lists);
 const passHit = decide({ ip: "8.8.8.8", asn: 15169, ua: "Mozilla/5.0" }, lists);
-check("default mode blocks", actionFor(botsHit, {}), "block");
+check("default mode is labyrinth", actionFor(botsHit, {}), "labyrinth");
+check("block mode blocks", actionFor(botsHit, { ANTFIREWALL_MODE: "block" }), "block");
 check("labyrinth mode decoys crawler", actionFor(botsHit, { ANTFIREWALL_MODE: "labyrinth" }), "labyrinth");
 check("labyrinth mode decoys agent by default", actionFor(sailHit, { ANTFIREWALL_MODE: "labyrinth" }), "labyrinth");
 check("skip-user keeps agent on 403",

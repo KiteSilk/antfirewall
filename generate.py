@@ -12,7 +12,7 @@ Merges four public sources into ready-to-deploy rules:
        resolved live through the RIPEstat public API
 
 Outputs (under dist/ by default): anthropic.nft, cloudflare/*,
-nginx/* (UA block + optional labyrinth mode), optout/*, data.json.
+nginx/* (UA block + labyrinth mode), optout/*, data.json.
 
 Written from scratch; no code or data is copied from LEXUGE/robotic
 (which ships no licence). Generation is fail-closed: a source that

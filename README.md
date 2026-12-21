@@ -75,7 +75,7 @@ Outputs:
 - `dist/cloudflare/rule.txt` — WAF rule referencing the list (ASN + list + UA)
 - `dist/cloudflare/rule-inline.txt` — standalone WAF rule (ASN + all prefixes + UA, within the 4,096-character limit)
 - `dist/nginx/claude-agent.conf` — Claude-Agent User-Agent block
-- `dist/nginx/labyrinth-http.conf` / `labyrinth-server.conf` — optional labyrinth mode (below)
+- `dist/nginx/labyrinth-http.conf` / `labyrinth-server.conf` — labyrinth mode (below)
 - `dist/pf/*` — pf table file and rules snippet (macOS / OpenBSD)
 - `dist/iptables/load.sh` — iptables loader using ipset
 - `dist/aws-waf/*.json` — AWS WAF IP sets (v4 / v6)
@@ -105,14 +105,14 @@ The IP-set JSON in `dist/aws-waf/` is a snapshot. `aws-waf/updater/` is a SAM st
 
 ## Cloudflare Worker edition
 
-`worker/worker.js` is a self-updating edition that runs at the edge. The Worker fetches and caches SAIL and bots.json itself (SAIL: 30 minutes) and returns 403 when the ASN, source IP, or User-Agent matches Anthropic. It is fail-open per source: a list that cannot be fetched and is not cached is skipped for that request. Logic tests: `node worker/test.mjs`.
+`worker/worker.js` is a self-updating edition that runs at the edge. The Worker fetches and caches SAIL and bots.json itself (SAIL: 30 minutes) and answers when the ASN, source IP, or User-Agent matches Anthropic — with the labyrinth by default, or a 403 in block mode. It is fail-open per source: a list that cannot be fetched and is not cached is skipped for that request. Logic tests: `node worker/test.mjs`.
 
-## Labyrinth mode (optional)
+## Labyrinth mode
 
 Instead of 403, Anthropic sources can be served generated decoy pages — plausible, unrelated filler with links to further decoys, in the style of Cloudflare's AI Labyrinth but scoped to Anthropic only. Non-Anthropic traffic is untouched and real pages are never modified; decoys carry `noindex` and name neither Anthropic nor this project. The content is invented filler about mundane topics, with no claims about real people, companies or events.
 
-- **Worker:** set `ANTFIREWALL_MODE = "labyrinth"` (see `worker/wrangler.toml`). Decoys are generated per path, so the maze is unbounded and stable per URL.
-- **nginx:** include `dist/nginx/labyrinth-http.conf` in `http {}` and `dist/nginx/labyrinth-server.conf` in `server {}`, after generating the static decoy set with `sudo python3 scripts/make-labyrinth.py` (512 interlinked pages by default).
+- **Worker:** labyrinth is the default (`ANTFIREWALL_MODE = "labyrinth"` in `worker/wrangler.toml`); set it to `"block"` for the plain 403. Decoys are generated per path, so the maze is unbounded and stable per URL.
+- **nginx:** include `dist/nginx/labyrinth-http.conf` in `http {}` and `dist/nginx/labyrinth-server.conf` in `server {}`, after generating the static decoy set with `sudo python3 scripts/make-labyrinth.py` (512 interlinked pages by default). Without the labyrinth includes, nginx keeps the plain 403 behaviour.
 
 By default every Anthropic match gets the labyrinth, including user-requested fetchers (Claude-User / Claude-Agent). To keep those on a plain 403, set `ANTFIREWALL_LABYRINTH_SKIP_USER = "1"` on the Worker, or follow the note in `labyrinth-server.conf` for nginx.
 

@@ -6,9 +6,10 @@ compatibility_date = "2026-12-01"
 # routes = [{ pattern = "example.com/*", zone_name = "example.com" }]
 # Until a route is attached the Worker does nothing.
 #
-# Optional labyrinth mode: serve generated decoy pages to Anthropic
-# sources instead of 403. Uncomment to enable; add the second var to
-# keep user-requested fetchers (Claude-User / Claude-Agent) on 403.
-# [vars]
-# ANTFIREWALL_MODE = "labyrinth"
+# Labyrinth mode is the default: Anthropic sources get generated
+# decoy pages instead of 403. Set ANTFIREWALL_MODE to "block" for the
+# plain 403; add the second var to keep user-requested fetchers
+# (Claude-User / Claude-Agent) on 403 while crawlers get the maze.
+[vars]
+ANTFIREWALL_MODE = "labyrinth"
 # ANTFIREWALL_LABYRINTH_SKIP_USER = "1"
