@@ -5,3 +5,10 @@ compatibility_date = "2026-12-01"
 # Attach to your zone's routes after deploying, e.g.:
 # routes = [{ pattern = "example.com/*", zone_name = "example.com" }]
 # Until a route is attached the Worker does nothing.
+#
+# Optional labyrinth mode: serve generated decoy pages to Anthropic
+# sources instead of 403. Uncomment to enable; add the second var to
+# keep user-requested fetchers (Claude-User / Claude-Agent) on 403.
+# [vars]
+# ANTFIREWALL_MODE = "labyrinth"
+# ANTFIREWALL_LABYRINTH_SKIP_USER = "1"

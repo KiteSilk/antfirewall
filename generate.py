@@ -12,7 +12,7 @@ Merges four public sources into ready-to-deploy rules:
        resolved live through the RIPEstat public API
 
 Outputs (under dist/ by default): anthropic.nft, cloudflare/*,
-nginx/claude-agent.conf, optout/*, data.json.
+nginx/* (UA block + optional labyrinth mode), optout/*, data.json.
 
 Written from scratch; no code or data is copied from LEXUGE/robotic
 (which ships no licence). Generation is fail-closed: a source that
@@ -249,6 +249,65 @@ def build_nginx() -> str:
     )
 
 
+def build_nginx_labyrinth_http(v4, v6) -> str:
+    """http-context half of the nginx labyrinth mode.
+
+    Defines $antfirewall_labyrinth (1 when the source IP is in the
+    merged Anthropic list) and $antfirewall_labyrinth_ua (1 on an
+    Anthropic User-Agent token). The server-context half is
+    build_nginx_labyrinth_server().
+    """
+    lines = [
+        "# antfirewall - nginx labyrinth mode, http context.",
+        "# Include inside http {}. Regenerated hourly with the merged list;",
+        "# re-include and reload to pick up new prefixes.",
+        "# Requires the geo module (standard in nginx packages).",
+        "",
+        "geo $antfirewall_labyrinth {",
+        "    default 0;",
+    ]
+    lines += [f"    {n} 1;" for n in list(v4) + list(v6)]
+    lines += [
+        "}",
+        "",
+        "map $http_user_agent $antfirewall_labyrinth_ua {",
+        "    default 0;",
+        '    "~*ClaudeBot|Claude-SearchBot|Claude-User|Claude-Agent|anthropic-ai" 1;',
+        "}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def build_nginx_labyrinth_server() -> str:
+    return (
+        "# antfirewall - nginx labyrinth mode, server context.\n"
+        "# Include inside server {}. Anthropic sources (per the http-context\n"
+        "# geo/map) are served generated decoy pages instead of the real\n"
+        "# site; everyone else is untouched. Generate the pages first:\n"
+        "#   sudo python3 scripts/make-labyrinth.py\n"
+        "# (writes /var/www/__antfirewall_labyrinth/page-*.html)\n"
+        "# To keep user-requested fetchers (Claude-User / Claude-Agent) on a\n"
+        "# plain 403 instead, drop them from the map in labyrinth-http.conf\n"
+        "# and return 403 for them before this snippet.\n"
+        "\n"
+        "set $antfirewall_labyrinth_hit 0;\n"
+        "if ($antfirewall_labyrinth) { set $antfirewall_labyrinth_hit 1; }\n"
+        "if ($antfirewall_labyrinth_ua) { set $antfirewall_labyrinth_hit 1; }\n"
+        "# Decoy pages link to each other under this prefix; let those\n"
+        "# requests through to the files instead of rewriting to page 0.\n"
+        'if ($uri ~ ^/__antfirewall_labyrinth/) { set $antfirewall_labyrinth_hit 0; }\n'
+        "if ($antfirewall_labyrinth_hit) {\n"
+        "    rewrite ^ /__antfirewall_labyrinth/page-0000.html last;\n"
+        "}\n"
+        "\n"
+        "location ^~ /__antfirewall_labyrinth/ {\n"
+        "    root /var/www;\n"
+        '    add_header X-Robots-Tag "noindex, nofollow, noai" always;\n'
+        "}\n"
+    )
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", default="dist", help="output directory (default: dist)")
@@ -323,6 +382,10 @@ def main() -> int:
     (out / "cloudflare" / "rule-inline.txt").write_text(inline + "\n")
     (out / "cloudflare" / "rule.txt").write_text(list_rule + "\n")
     (out / "nginx" / "claude-agent.conf").write_text(build_nginx())
+    (out / "nginx" / "labyrinth-http.conf").write_text(
+        build_nginx_labyrinth_http(all_v4, all_v6))
+    (out / "nginx" / "labyrinth-server.conf").write_text(
+        build_nginx_labyrinth_server())
 
     # ---- Additional formats (same merged data, other firewalls) -----------
     all_entries = [str(n) for n in all_v4] + [str(n) for n in all_v6]

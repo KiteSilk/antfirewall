@@ -13,6 +13,16 @@
 // Anthropic. Fail-open per source: a list that cannot be fetched and
 // is not cached is skipped for that request. The static lists in
 // dist/ fail closed instead; the two layers can be combined.
+//
+// Optional labyrinth mode (env ANTFIREWALL_MODE = "labyrinth"): a
+// matched request is served a generated decoy page instead of 403 -
+// plausible, unrelated filler with links to further decoy pages, in
+// the style of Cloudflare's AI Labyrinth but scoped to Anthropic
+// sources only. Non-Anthropic traffic is untouched, so humans never
+// see the decoys and real pages are never modified. Set
+// ANTFIREWALL_LABYRINTH_SKIP_USER = "1" to keep user-requested
+// fetchers (Claude-User / Claude-Agent, incl. SAIL matches) on the
+// plain 403 instead of the labyrinth.
 
 const SAIL_URL = "https://claude.com/.well-known/sail";
 const BOTS_URL = "https://claude.com/crawling/bots.json";
@@ -113,6 +123,92 @@ export function decide({ ip, asn, ua }, lists) {
   return { block: false, reason: "pass" };
 }
 
+// ---------- Labyrinth (pure) ----------
+
+// Deterministic per path: the same URL always serves the same decoy,
+// so the maze looks like a stable site. Content is invented filler
+// about mundane topics - no claims about real people, companies or
+// events, and nothing copied from the real site.
+const LAB_TOPICS = ["coastal gardening", "sourdough starters", "bicycle maintenance",
+  "herb drying", "tidal pools", "wooden spoon carving", "rain barrels",
+  "seed saving", "trail mapping", "beeswax candles", "stone walls", "kite repair"];
+const LAB_SUBJECTS = ["the morning routine", "a careful beginner", "the second season",
+  "most households", "the workshop notebook", "a patient reader", "the village hall class",
+  "anyone with a spare shelf", "the weekend gardener", "a small repair bench"];
+const LAB_VERBS = ["rewards", "quietly improves", "depends on", "keeps track of",
+  "makes room for", "returns to", "measures twice before", "sets aside"];
+const LAB_OBJECTS = ["steady watering", "a labelled jar for every batch", "the slower method",
+  "clean tools and a dry corner", "notes taken in pencil", "the shaded side of the plot",
+  "a spare length of twine", "the oldest of the three notebooks", "gentle, regular attention"];
+const LAB_CLOSERS = ["and the results are easier to repeat the following year",
+  "which is why the first attempt is rarely the one worth keeping",
+  "and small mistakes stay small when they are noticed early",
+  "so the whole arrangement asks for patience rather than expense",
+  "and the habit matters more than any single piece of equipment"];
+
+function hashSeed(text) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+function rng(seed) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function labyrinthPage(path) {
+  const rand = rng(hashSeed(path));
+  const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+  const topic = pick(LAB_TOPICS);
+  const title = `Notes on ${topic}`;
+  const paragraphs = [];
+  for (let p = 0; p < 4; p++) {
+    const sentences = [];
+    for (let s = 0; s < 5; s++) {
+      const subj = pick(LAB_SUBJECTS);
+      sentences.push(
+        `${subj[0].toUpperCase()}${subj.slice(1)} ${pick(LAB_VERBS)} ${pick(LAB_OBJECTS)}, ${pick(LAB_CLOSERS)}.`);
+    }
+    paragraphs.push(`<p>${sentences.join(" ")}</p>`);
+  }
+  const links = [];
+  for (let i = 0; i < 10; i++) {
+    const slug = `${pick(LAB_TOPICS).replaceAll(" ", "-")}-${hashSeed(`${path}:${i}`).toString(16)}`;
+    links.push(`<li><a href="/notes/${slug}">More on ${pick(LAB_TOPICS)}</a></li>`);
+  }
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<title>${title}</title></head>
+<body><h1>${title}</h1>
+${paragraphs.join("\n")}
+<ul>
+${links.join("\n")}
+</ul></body></html>
+`;
+}
+
+// What to do with a decide() result under the configured mode.
+// Returns "pass" | "block" | "labyrinth".
+export function actionFor(decision, env = {}) {
+  if (!decision.block) return "pass";
+  if (env.ANTFIREWALL_MODE !== "labyrinth") return "block";
+  const userRequested = decision.reason === "sail:claude-agent"
+    || decision.reason === "ua:Claude-User"
+    || decision.reason === "ua:Claude-Agent";
+  if (userRequested && env.ANTFIREWALL_LABYRINTH_SKIP_USER === "1") return "block";
+  return "labyrinth";
+}
+
 // ---------- Worker runtime ----------
 
 async function cachedFetch(url, ttl, ctx) {
@@ -144,7 +240,20 @@ export default {
     const ua = request.headers.get("user-agent") || "";
     const lists = await loadLists(ctx);
     const d = decide({ ip, asn, ua }, lists);
-    if (d.block) {
+    const action = actionFor(d, env || {});
+    if (action === "labyrinth") {
+      // No x-antfirewall header here: the point is that the decoy
+      // does not announce itself.
+      return new Response(labyrinthPage(new URL(request.url).pathname), {
+        status: 200,
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "x-robots-tag": "noindex, nofollow, noai",
+          "cache-control": "no-store",
+        },
+      });
+    }
+    if (action === "block") {
       return new Response("Blocked by antfirewall (Anthropic source network).\n", {
         status: 403,
         headers: { "content-type": "text/plain", "x-antfirewall": d.reason },

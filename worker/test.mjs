@@ -1,6 +1,6 @@
 // Node test harness for worker.js pure functions (no Workers runtime).
 // Run: node worker/test.mjs
-import { decide, parseSail, parseBotsJson, ipInPrefix } from "./worker.js";
+import { decide, parseSail, parseBotsJson, ipInPrefix, labyrinthPage, actionFor } from "./worker.js";
 
 let failures = 0;
 function check(name, got, want) {
@@ -43,6 +43,26 @@ check("anthropic asn blocked", decide({ ip: "8.8.8.8", asn: 399358, ua: "Mozilla
 check("claude-agent ua blocked", decide({ ip: "8.8.8.8", asn: 15169, ua: "Mozilla (compatible; Claude-Agent/1.0)" }, lists).block, true);
 check("claudebot ua blocked", decide({ ip: "8.8.8.8", asn: 15169, ua: "ClaudeBot/1.0" }, lists).block, true);
 check("normal passes", decide({ ip: "8.8.8.8", asn: 15169, ua: "Mozilla/5.0" }, lists), { block: false, reason: "pass" });
+
+// Labyrinth mode
+const page = labyrinthPage("/some/real/page");
+check("labyrinth deterministic", labyrinthPage("/some/real/page") === page, true);
+check("labyrinth varies by path", labyrinthPage("/other/page") === page, false);
+check("labyrinth link count", (page.match(/<a href="\/notes\//g) || []).length, 10);
+check("labyrinth noindex", page.includes('content="noindex, nofollow"'), true);
+check("labyrinth does not name itself", /antfirewall|anthropic|claude/i.test(page), false);
+
+const sailHit = decide({ ip: "34.31.25.14", asn: 15169, ua: "Mozilla" }, lists);
+const botsHit = decide({ ip: "216.73.216.9", asn: 15169, ua: "Mozilla" }, lists);
+const passHit = decide({ ip: "8.8.8.8", asn: 15169, ua: "Mozilla/5.0" }, lists);
+check("default mode blocks", actionFor(botsHit, {}), "block");
+check("labyrinth mode decoys crawler", actionFor(botsHit, { ANTFIREWALL_MODE: "labyrinth" }), "labyrinth");
+check("labyrinth mode decoys agent by default", actionFor(sailHit, { ANTFIREWALL_MODE: "labyrinth" }), "labyrinth");
+check("skip-user keeps agent on 403",
+  actionFor(sailHit, { ANTFIREWALL_MODE: "labyrinth", ANTFIREWALL_LABYRINTH_SKIP_USER: "1" }), "block");
+check("skip-user still decoys crawler",
+  actionFor(botsHit, { ANTFIREWALL_MODE: "labyrinth", ANTFIREWALL_LABYRINTH_SKIP_USER: "1" }), "labyrinth");
+check("labyrinth never touches pass", actionFor(passHit, { ANTFIREWALL_MODE: "labyrinth" }), "pass");
 
 console.log(failures === 0 ? "ALL PASS" : `${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);
