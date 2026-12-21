@@ -29,11 +29,13 @@ The block is not split by purpose. It is by company: all Anthropic source traffi
 
 ## Quickstart
 
-**Linux server (nftables)** — one command; it regenerates, validates, backs up the current table, applies, and rolls back on failure:
+**Linux server (nftables)** — no clone needed; the bootstrap clones to `/opt/antfirewall` and runs the installer (regenerates, validates, backs up the current table, applies, rolls back on failure). Add `--with-updater` for the hourly systemd timer:
 
 ```bash
-sudo bash install.sh
+curl -fsSL https://raw.githubusercontent.com/KiteSilk/antfirewall/main/scripts/bootstrap.sh | sudo bash -s -- --with-updater
 ```
+
+From a checkout, `sudo bash install.sh` does the same without the bootstrap.
 
 **Cloudflare** — either deploy the self-updating Worker:
 

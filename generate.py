@@ -466,6 +466,18 @@ def main() -> int:
     }
     (out / "data.json").write_text(json.dumps(snapshot, indent=2) + "\n")
 
+    # Checksums over every shipped artefact (except this file itself),
+    # so a mirror or a download can be verified with:
+    #   cd dist && sha256sum -c SHA256SUMS
+    import hashlib
+
+    sum_lines = []
+    for path in sorted(out.rglob("*")):
+        if path.is_file() and path.name != "SHA256SUMS":
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            sum_lines.append(f"{digest}  {path.relative_to(out)}")
+    (out / "SHA256SUMS").write_text("\n".join(sum_lines) + "\n")
+
     print(f"bots={len(bots)} sail={len(sail)} service={len(doc_v4) + len(doc_v6)} "
           f"ripe={len(ripe)} -> v4 {len(all_v4)} prefixes / "
           f"{sum(n.num_addresses for n in all_v4)} addresses, v6 {len(all_v6)} prefixes")

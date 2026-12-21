@@ -17,12 +17,34 @@ jobs:
         run: python3 generate.py
       - name: Validate nftables syntax on a real kernel
         run: sudo nft --check --file dist/anthropic.nft
+      - name: Summarise what changed
+        run: |
+          python3 - <<'EOF'
+          import json, subprocess
+          old = json.loads(subprocess.run(
+              ["git", "show", "HEAD:dist/data.json"],
+              capture_output=True, text=True).stdout)
+          new = json.load(open("dist/data.json"))
+          lines = []
+          for fam in ("v4", "v6"):
+              added = sorted(set(new[fam]) - set(old[fam]))
+              removed = sorted(set(old[fam]) - set(new[fam]))
+              if added:
+                  lines.append(f"{fam} added: {', '.join(added)}")
+              if removed:
+                  lines.append(f"{fam} removed: {', '.join(removed)}")
+          summary = "\n".join(lines) if lines else "prefix sets unchanged (rotation only)"
+          open("/tmp/change-summary.txt", "w").write(summary + "\n")
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+              fh.write("## antfirewall regeneration\n\n" + summary + "\n")
+          print(summary)
+          EOF
       - name: Commit refreshed dist
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add dist
-          git diff --cached --quiet || git commit -m "regenerate blocklist $(date -u +%FT%TZ)"
+          git diff --cached --quiet || git commit -m "regenerate blocklist $(date -u +%FT%TZ)" -m "$(cat /tmp/change-summary.txt)"
           git push
   netns-test:
     # End-to-end drop test in network namespaces. Manual dispatch only:
