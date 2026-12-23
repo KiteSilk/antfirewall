@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-23T01:18:38Z",
+  "generated_at": "2026-12-23T02:58:14Z",
   "sources": {
     "bots_json": "https://claude.com/crawling/bots.json",
     "sail": "https://claude.com/.well-known/sail",
-    "sail_modified": "2026-12-21T04:28:58Z",
-    "sail_modified_age_seconds_at_fetch": 161380,
-    "sail_fetched_at": "2026-12-23T01:18:38Z",
-    "sail_stale_after": "2026-12-23T02:18:38Z",
+    "sail_modified": "2026-12-23T01:01:51Z",
+    "sail_modified_age_seconds_at_fetch": 6983,
+    "sail_fetched_at": "2026-12-23T02:58:14Z",
+    "sail_stale_after": "2026-12-23T03:58:14Z",
     "ip_documentation": "fallback constants (documentation page not parsed)",
     "asns": [
       4167,
@@ -25,8 +25,8 @@
   },
   "counts": {
     "bots_prefixes": 15,
-    "sail_agentic_browser_prefixes": 66,
-    "sail_v4": 66,
+    "sail_agentic_browser_prefixes": 68,
+    "sail_v4": 68,
     "sail_v6": 0,
     "service_prefixes": 2,
     "ripe_prefixes": 4,
