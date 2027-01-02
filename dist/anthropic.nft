@@ -1,6 +1,6 @@
 # antfirewall - Anthropic source-network blocklist (nftables) - all Anthropic sources
-# generated: 2027-01-02T02:56:29Z
-# SAIL (Claude-Agent) data stale after: 2027-01-02T03:56:29Z - regenerate before then
+# generated: 2027-01-02T03:56:53Z
+# SAIL (Claude-Agent) data stale after: 2027-01-02T04:56:53Z - regenerate before then
 # Sources: Anthropic bots.json, Anthropic SAIL, Anthropic IP documentation, ARIN/RIPEstat ASNs
 
 table inet block_anthropic {
